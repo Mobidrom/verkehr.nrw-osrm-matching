@@ -1,0 +1,76 @@
+{{- if .Values.serviceMonitor.enabled }}
+{{- $ns := include "osrm-matching.namespace" . }}
+{{- $monNs := include "osrm-matching.monitoringNamespace" . }}
+{{- $app := .Values.mobibasechart.global.appName }}
+{{- if not .Values.monitoring.prometheusPodLabels }}
+{{- fail "monitoring.prometheusPodLabels must be set when serviceMonitor is enabled" }}
+{{- end }}
+# Scrapes the Quarkus metrics (/q/metrics) on the service port "http".
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $app }}
+  namespace: {{ $ns }}
+  {{- with .Values.serviceMonitor.labels }}
+  labels:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $app }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  endpoints:
+  - port: http
+    path: /q/metrics
+    scheme: http
+    interval: {{ .Values.serviceMonitor.interval }}
+---
+# Prometheus -> app (ingress side)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $app }}-from-prometheus
+  namespace: {{ $ns }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $app }}
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $monNs }}
+      podSelector:
+        matchLabels:
+          {{- toYaml .Values.monitoring.prometheusPodLabels | nindent 10 }}
+    ports:
+    - protocol: TCP
+      port: {{ .Values.serviceMonitor.containerPort }}
+---
+# Prometheus -> app (egress side)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: prom-to-{{ $app }}
+  namespace: {{ $monNs }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- toYaml .Values.monitoring.prometheusPodLabels | nindent 6 }}
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $ns }}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: {{ $app }}
+    ports:
+    - protocol: TCP
+      port: {{ .Values.serviceMonitor.containerPort }}
+{{- end }}

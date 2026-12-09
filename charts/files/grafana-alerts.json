@@ -1,0 +1,833 @@
+{
+  "apiVersion": 1,
+  "groups": [
+    {
+      "orgId": 1,
+      "name": "osrm-matching-alerts",
+      "folder": "__FOLDER__",
+      "interval": "1m",
+      "rules": [
+        {
+          "uid": "osrm-matching-target-down",
+          "title": "OsrmMatching Target Down",
+          "condition": "Threshold",
+          "noDataState": "Alerting",
+          "execErrState": "KeepLast",
+          "for": "3m",
+          "labels": {
+            "alertname": "OsrmMatchingTargetDown",
+            "severity": "critical",
+            "service": "osrm-matching",
+            "grafana_folder": "__FOLDER__"
+          },
+          "annotations": {
+            "summary": "OSRM Matching ({{ $labels.pod }}) ist nicht erreichbar.",
+            "description": "Prometheus kann /q/metrics von {{ $labels.pod }} seit 3 Minuten nicht abrufen. Pod abgestürzt, hängt oder ist nicht bereit.",
+            "runbook_url": ""
+          },
+          "notification_settings": {
+            "receiver": "__RECEIVER__",
+            "group_interval": "15m",
+            "repeat_interval": "12h"
+          },
+          "data": [
+            {
+              "refId": "Query",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "min by (pod) (up{namespace=\"__NAMESPACE__\", service=\"__APP__\"})",
+                "refId": "Query",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "Last",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "reduce",
+                "refId": "Last",
+                "expression": "Query",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                }
+              }
+            },
+            {
+              "refId": "Threshold",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "threshold",
+                "refId": "Threshold",
+                "expression": "Last",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "lt",
+                      "params": [
+                        1
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "uid": "osrm-matching-no-replicas",
+          "title": "OsrmMatching Keine Replikas Verfuegbar",
+          "condition": "Threshold",
+          "noDataState": "OK",
+          "execErrState": "KeepLast",
+          "for": "5m",
+          "labels": {
+            "alertname": "OsrmMatchingKeineReplikasVerfuegbar",
+            "severity": "critical",
+            "service": "osrm-matching",
+            "grafana_folder": "__FOLDER__"
+          },
+          "annotations": {
+            "summary": "OSRM Matching hat keine verfügbaren Replikas.",
+            "description": "Seit 5 Minuten ist kein Pod von osrm-matching bereit. OpenLR-Dekodierung und Map-Matching fallen aus.",
+            "runbook_url": ""
+          },
+          "notification_settings": {
+            "receiver": "__RECEIVER__",
+            "group_interval": "15m",
+            "repeat_interval": "12h"
+          },
+          "data": [
+            {
+              "refId": "Query",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "min(kube_deployment_status_replicas_available{namespace=\"__NAMESPACE__\", deployment=\"__APP__\"})",
+                "refId": "Query",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "Last",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "reduce",
+                "refId": "Last",
+                "expression": "Query",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                }
+              }
+            },
+            {
+              "refId": "Threshold",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "threshold",
+                "refId": "Threshold",
+                "expression": "Last",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "lt",
+                      "params": [
+                        1
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "uid": "osrm-matching-osrm-router-errors",
+          "title": "OsrmMatching OSRM-Router Fehler",
+          "condition": "Threshold",
+          "noDataState": "OK",
+          "execErrState": "KeepLast",
+          "for": "5m",
+          "labels": {
+            "alertname": "OsrmMatchingOSRM-RouterFehler",
+            "severity": "critical",
+            "service": "osrm-matching",
+            "grafana_folder": "__FOLDER__"
+          },
+          "annotations": {
+            "summary": "OSRM-Router {{ $labels.router }} antwortet fehlerhaft ({{ $values.Last.Value | humanizePercentage }} Fehler).",
+            "description": "Mehr als 10 % der Aufrufe an {{ $labels.router }} enden mit 5xx oder ohne Antwort (Timeout, Verbindung abgelehnt). Router-Pod und dessen Daten prüfen.",
+            "runbook_url": ""
+          },
+          "notification_settings": {
+            "receiver": "__RECEIVER__",
+            "group_interval": "15m",
+            "repeat_interval": "12h"
+          },
+          "data": [
+            {
+              "refId": "Query",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "(sum by (router) (rate(osrm_matching_osrm_requests_seconds_count{namespace=\"__NAMESPACE__\", service=\"__APP__\", outcome=~\"5xx|error\"}[5m])) / sum by (router) (rate(osrm_matching_osrm_requests_seconds_count{namespace=\"__NAMESPACE__\", service=\"__APP__\"}[5m]))) and on (router) sum by (router) (rate(osrm_matching_osrm_requests_seconds_count{namespace=\"__NAMESPACE__\", service=\"__APP__\"}[5m])) > 0.05",
+                "refId": "Query",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "Last",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "reduce",
+                "refId": "Last",
+                "expression": "Query",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                }
+              }
+            },
+            {
+              "refId": "Threshold",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "threshold",
+                "refId": "Threshold",
+                "expression": "Last",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0.1
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "uid": "osrm-matching-db-pool-exhausted",
+          "title": "OsrmMatching DB-Pool Erschoepft",
+          "condition": "Threshold",
+          "noDataState": "OK",
+          "execErrState": "KeepLast",
+          "for": "5m",
+          "labels": {
+            "alertname": "OsrmMatchingDB-PoolErschoepft",
+            "severity": "critical",
+            "service": "osrm-matching",
+            "grafana_folder": "__FOLDER__"
+          },
+          "annotations": {
+            "summary": "OSRM Matching ({{ $labels.pod }}) wartet auf DB-Verbindungen.",
+            "description": "Seit 5 Minuten warten Threads auf eine freie Verbindung aus dem Pool (OpenLR-Cache). Datenbank langsam oder Pool zu klein (quarkus.datasource.jdbc.max-size).",
+            "runbook_url": ""
+          },
+          "notification_settings": {
+            "receiver": "__RECEIVER__",
+            "group_interval": "15m",
+            "repeat_interval": "12h"
+          },
+          "data": [
+            {
+              "refId": "Query",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "max by (pod) (agroal_awaiting_count{namespace=\"__NAMESPACE__\", service=\"__APP__\"})",
+                "refId": "Query",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "Last",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "reduce",
+                "refId": "Last",
+                "expression": "Query",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                }
+              }
+            },
+            {
+              "refId": "Threshold",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "threshold",
+                "refId": "Threshold",
+                "expression": "Last",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "uid": "osrm-matching-pod-restarts",
+          "title": "OsrmMatching Pod Restarts",
+          "condition": "Threshold",
+          "noDataState": "OK",
+          "execErrState": "KeepLast",
+          "for": "0s",
+          "labels": {
+            "alertname": "OsrmMatchingPodRestarts",
+            "severity": "warning",
+            "service": "osrm-matching",
+            "grafana_folder": "__FOLDER__"
+          },
+          "annotations": {
+            "summary": "OSRM Matching ({{ $labels.pod }}) wurde neu gestartet.",
+            "description": "Der Container ist in den letzten 30 Minuten neu gestartet (OOMKilled, Liveness-Probe oder Absturz). Logs und Events prüfen.",
+            "runbook_url": ""
+          },
+          "notification_settings": {
+            "receiver": "__RECEIVER__",
+            "group_interval": "15m",
+            "repeat_interval": "12h"
+          },
+          "data": [
+            {
+              "refId": "Query",
+              "relativeTimeRange": {
+                "from": 1800,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace=\"__NAMESPACE__\", pod=~\"__APP__-.*\", container=\"__APP__\"}[30m]))",
+                "refId": "Query",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "Last",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "reduce",
+                "refId": "Last",
+                "expression": "Query",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                }
+              }
+            },
+            {
+              "refId": "Threshold",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "threshold",
+                "refId": "Threshold",
+                "expression": "Last",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "uid": "osrm-matching-high-error-ratio",
+          "title": "OsrmMatching Hohe Fehlerquote",
+          "condition": "Threshold",
+          "noDataState": "OK",
+          "execErrState": "KeepLast",
+          "for": "10m",
+          "labels": {
+            "alertname": "OsrmMatchingHoheFehlerquote",
+            "severity": "warning",
+            "service": "osrm-matching",
+            "grafana_folder": "__FOLDER__"
+          },
+          "annotations": {
+            "summary": "OSRM Matching beantwortet {{ $values.Last.Value | humanizePercentage }} der Anfragen mit Fehlern.",
+            "description": "Mehr als 20 % der API-Anfragen enden seit 10 Minuten mit 4xx/5xx. Die API beantwortet jeden Fehler mit 400, daher zählen 4xx mit. Logs prüfen.",
+            "runbook_url": ""
+          },
+          "notification_settings": {
+            "receiver": "__RECEIVER__",
+            "group_interval": "15m",
+            "repeat_interval": "12h"
+          },
+          "data": [
+            {
+              "refId": "Query",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "(sum(rate(http_server_requests_seconds_count{namespace=\"__NAMESPACE__\", service=\"__APP__\", uri!=\"NOT_FOUND\", status=~\"[45]..\"}[5m])) / sum(rate(http_server_requests_seconds_count{namespace=\"__NAMESPACE__\", service=\"__APP__\", uri!=\"NOT_FOUND\"}[5m]))) and on () sum(rate(http_server_requests_seconds_count{namespace=\"__NAMESPACE__\", service=\"__APP__\", uri!=\"NOT_FOUND\"}[5m])) > 0.05",
+                "refId": "Query",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "Last",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "reduce",
+                "refId": "Last",
+                "expression": "Query",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                }
+              }
+            },
+            {
+              "refId": "Threshold",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "threshold",
+                "refId": "Threshold",
+                "expression": "Last",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0.2
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "uid": "osrm-matching-high-latency",
+          "title": "OsrmMatching Hohe Antwortzeit",
+          "condition": "Threshold",
+          "noDataState": "OK",
+          "execErrState": "KeepLast",
+          "for": "15m",
+          "labels": {
+            "alertname": "OsrmMatchingHoheAntwortzeit",
+            "severity": "warning",
+            "service": "osrm-matching",
+            "grafana_folder": "__FOLDER__"
+          },
+          "annotations": {
+            "summary": "OSRM Matching p95-Antwortzeit liegt bei {{ $values.Last.Value | humanizeDuration }}.",
+            "description": "Die p95-Antwortzeit der API liegt seit 15 Minuten über 2 s. Mögliche Ursachen: langsame OSRM-Router, Datenbank oder CPU-Limit.",
+            "runbook_url": ""
+          },
+          "notification_settings": {
+            "receiver": "__RECEIVER__",
+            "group_interval": "15m",
+            "repeat_interval": "12h"
+          },
+          "data": [
+            {
+              "refId": "Query",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{namespace=\"__NAMESPACE__\", service=\"__APP__\", uri!=\"NOT_FOUND\"}[5m]))) and on () sum(rate(http_server_requests_seconds_count{namespace=\"__NAMESPACE__\", service=\"__APP__\", uri!=\"NOT_FOUND\"}[5m])) > 0.05",
+                "refId": "Query",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "Last",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "reduce",
+                "refId": "Last",
+                "expression": "Query",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                }
+              }
+            },
+            {
+              "refId": "Threshold",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "threshold",
+                "refId": "Threshold",
+                "expression": "Last",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        2
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "uid": "osrm-matching-low-decode-ratio",
+          "title": "OsrmMatching OpenLR Dekodierquote Niedrig",
+          "condition": "Threshold",
+          "noDataState": "OK",
+          "execErrState": "KeepLast",
+          "for": "15m",
+          "labels": {
+            "alertname": "OsrmMatchingOpenLRDekodierquoteNiedrig",
+            "severity": "warning",
+            "service": "osrm-matching",
+            "grafana_folder": "__FOLDER__"
+          },
+          "annotations": {
+            "summary": "{{ $values.Last.Value | humanizePercentage }} der OpenLR-Dekodierungen schlagen fehl.",
+            "description": "Mehr als die Hälfte der neu dekodierten OpenLR-Referenzen hat einen Status ungleich OK. Häufig passen OSRM-Daten (Kartenstand) und OpenLR-Quelle nicht zusammen. Verteilung der Status im Dashboard prüfen.",
+            "runbook_url": ""
+          },
+          "notification_settings": {
+            "receiver": "__RECEIVER__",
+            "group_interval": "15m",
+            "repeat_interval": "12h"
+          },
+          "data": [
+            {
+              "refId": "Query",
+              "relativeTimeRange": {
+                "from": 1800,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "(sum(rate(osrm_matching_openlr_decoding_total{namespace=\"__NAMESPACE__\", service=\"__APP__\", status!=\"OK\"}[15m])) / sum(rate(osrm_matching_openlr_decoding_total{namespace=\"__NAMESPACE__\", service=\"__APP__\"}[15m]))) and on () sum(rate(osrm_matching_openlr_decoding_total{namespace=\"__NAMESPACE__\", service=\"__APP__\"}[15m])) > 0.05",
+                "refId": "Query",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "Last",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "reduce",
+                "refId": "Last",
+                "expression": "Query",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                }
+              }
+            },
+            {
+              "refId": "Threshold",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "threshold",
+                "refId": "Threshold",
+                "expression": "Last",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0.5
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "uid": "osrm-matching-heap-pressure",
+          "title": "OsrmMatching Heap Speicherdruck",
+          "condition": "Threshold",
+          "noDataState": "OK",
+          "execErrState": "KeepLast",
+          "for": "10m",
+          "labels": {
+            "alertname": "OsrmMatchingHeapSpeicherdruck",
+            "severity": "warning",
+            "service": "osrm-matching",
+            "grafana_folder": "__FOLDER__"
+          },
+          "annotations": {
+            "summary": "OSRM Matching ({{ $labels.pod }}) Heap nach GC zu {{ $values.Last.Value | humanizePercentage }} belegt.",
+            "description": "Der Old-Gen-Heap ist nach der Garbage Collection seit 10 Minuten zu über 90 % belegt. OutOfMemoryError droht.",
+            "runbook_url": ""
+          },
+          "notification_settings": {
+            "receiver": "__RECEIVER__",
+            "group_interval": "15m",
+            "repeat_interval": "12h"
+          },
+          "data": [
+            {
+              "refId": "Query",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "max by (pod) (jvm_memory_usage_after_gc{namespace=\"__NAMESPACE__\", service=\"__APP__\", area=\"heap\", pool=\"long-lived\"})",
+                "refId": "Query",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "Last",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "reduce",
+                "refId": "Last",
+                "expression": "Query",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                }
+              }
+            },
+            {
+              "refId": "Threshold",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "threshold",
+                "refId": "Threshold",
+                "expression": "Last",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0.9
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "uid": "osrm-matching-memory-at-limit",
+          "title": "OsrmMatching Container Memory Am Limit",
+          "condition": "Threshold",
+          "noDataState": "OK",
+          "execErrState": "KeepLast",
+          "for": "10m",
+          "labels": {
+            "alertname": "OsrmMatchingContainerMemoryAmLimit",
+            "severity": "warning",
+            "service": "osrm-matching",
+            "grafana_folder": "__FOLDER__"
+          },
+          "annotations": {
+            "summary": "OSRM Matching ({{ $labels.pod }}) nutzt {{ $values.Last.Value | humanizePercentage }} des Memory-Limits.",
+            "description": "Der Container liegt seit 10 Minuten über 90 % seines Memory-Limits. OOMKill droht.",
+            "runbook_url": ""
+          },
+          "notification_settings": {
+            "receiver": "__RECEIVER__",
+            "group_interval": "15m",
+            "repeat_interval": "12h"
+          },
+          "data": [
+            {
+              "refId": "Query",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "max by (pod) (container_memory_working_set_bytes{namespace=\"__NAMESPACE__\", pod=~\"__APP__-.*\", container=\"__APP__\"}) / max by (pod) (kube_pod_container_resource_limits{namespace=\"__NAMESPACE__\", pod=~\"__APP__-.*\", container=\"__APP__\", resource=\"memory\"})",
+                "refId": "Query",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "Last",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "reduce",
+                "refId": "Last",
+                "expression": "Query",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                }
+              }
+            },
+            {
+              "refId": "Threshold",
+              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "model": {
+                "type": "threshold",
+                "refId": "Threshold",
+                "expression": "Last",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0.9
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

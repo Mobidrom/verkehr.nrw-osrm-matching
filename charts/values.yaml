@@ -123,3 +123,37 @@ mobibasechart:
         targetPort: 8085
         # -- Protocol of the port
         protocol: TCP
+
+##############
+# MONITORING #
+##############
+#
+# All monitoring is off by default.
+monitoring:
+  # -- Namespace of Prometheus and Grafana (ServiceMonitor NetworkPolicies, dashboard and alert ConfigMaps)
+  namespace: ""
+  # -- Labels of the Prometheus pods, used by the NetworkPolicies that allow scraping
+  prometheusPodLabels: {}
+
+# -- Scrape the Quarkus metrics (/q/metrics) (templates/service-monitor.yaml)
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  # -- Container port that serves /q/metrics (the "http" port)
+  containerPort: 8085
+  # -- Labels the Prometheus instance selects ServiceMonitors by
+  labels: {}
+
+# -- Grafana dashboard "Verkehr.NRW OSRM Matching Overview" (files/grafana-dashboard.json)
+grafanaDashboard:
+  enabled: false
+  # -- Grafana folder (grafana_folder annotation)
+  folder: ""
+
+# -- Grafana alert rules (files/grafana-alerts.json)
+grafanaAlerts:
+  enabled: false
+  # -- Contact point every rule notifies
+  receiver: ""
+  # -- Grafana folder of the rule group
+  folder: ""
