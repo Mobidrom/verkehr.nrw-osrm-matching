@@ -2,6 +2,7 @@ package nrw.mobidrom.verkehr.service.osrm.client;
 
 import jakarta.ws.rs.core.MediaType;
 import lombok.Getter;
+import nrw.mobidrom.verkehr.metrics.MatchingMetrics;
 import nrw.mobidrom.verkehr.service.osrm.OsrmRestResponseCodeType;
 import nrw.mobidrom.verkehr.service.osrm.OsrmServiceException;
 import org.json.JSONException;
@@ -101,9 +102,11 @@ public abstract class AbstractOsrmRestApiClient {
     private HttpResponse<String> doRequest(String coordinates) throws OsrmServiceException {
         String service = Objects.requireNonNull(getService(), "service must be not null");
         String params = printParameters();
+        long start = System.nanoTime();
+        int code = -1;
         try {
             HttpResponse<String> response = httpRequest(coordinates, getService(), params);
-            int code = response.statusCode();
+            code = response.statusCode();
             if (code == 400) {
                 for (OsrmRestResponseCodeType state : OsrmRestResponseCodeType.values()) {
                     if (response.body()
@@ -121,6 +124,8 @@ public abstract class AbstractOsrmRestApiClient {
             LOGGER.debug(e.getMessage(), e);
             int httpStatus = -1;
             throw new OsrmServiceException(httpStatus, null, e.getMessage());
+        } finally {
+            MatchingMetrics.osrmRequest(routerHost, service, code, System.nanoTime() - start);
         }
     }
 
