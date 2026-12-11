@@ -1,0 +1,16 @@
+{{- if .Values.grafanaAlerts.enabled }}
+# Source: files/grafana-alerts.json
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-alert-{{ .Values.mobibasechart.global.appName }}
+  namespace: {{ include "osrm-matching.monitoringNamespace" . }}
+  labels:
+    grafana_alert: "1"
+data:
+  {{ .Values.mobibasechart.global.appName }}-alerts.json: |
+    {{- $content := include "osrm-matching.fillPlaceholders" (dict "root" . "content" (.Files.Get "files/grafana-alerts.json")) }}
+    {{- $receiver := required "grafanaAlerts.receiver must be set when grafanaAlerts is enabled" .Values.grafanaAlerts.receiver }}
+    {{- $folder := required "grafanaAlerts.folder must be set when grafanaAlerts is enabled" .Values.grafanaAlerts.folder }}
+    {{- $content | replace "__RECEIVER__" $receiver | replace "__FOLDER__" $folder | nindent 4 }}
+{{- end }}

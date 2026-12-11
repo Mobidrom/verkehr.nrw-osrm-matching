@@ -260,6 +260,29 @@ class OsrmMatchingResourceTest {
         return Matchers.greaterThan(0);
     }
 
+    @Test
+    void testMetricsEndpoint() {
+        String base64 = "CwW7ICSuhCOaNw76/lYjiyIF6gJaIxA=";
+        given().contentType(ContentType.JSON)
+                .when()
+                .body(toJson(base64))
+                .queryParam(OsrmMatchingConstants.FORCE_RECALCULATE, true)
+                .post(OsrmMatchingConstants.OPENLR)
+                .then()
+                .statusCode(200);
+
+        given().when()
+                .get("/q/metrics")
+                .then()
+                .statusCode(200)
+                .body(Matchers.containsString("osrm_matching_openlr_requests_total{"))
+                .body(Matchers.containsString("osrm_matching_openlr_decoding_total{"))
+                .body(Matchers.containsString("osrm_matching_openlr_decode_seconds_bucket{"))
+                .body(Matchers.containsString("osrm_matching_osrm_requests_seconds_bucket{"))
+                .body(Matchers.containsString("http_server_requests_seconds_bucket{"))
+                .body(Matchers.not(Matchers.containsString("uri=\"/q/")));
+    }
+
     private String toJson(Object obj) {
         return "\"" + obj.toString() + "\"";
     }

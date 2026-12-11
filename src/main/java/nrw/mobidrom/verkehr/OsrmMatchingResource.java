@@ -15,6 +15,7 @@ import net.postgis.jdbc.geometry.LineString;
 import net.postgis.jdbc.geometry.Point;
 import nrw.mobidrom.verkehr.entity.cache.OpenLRCache;
 import nrw.mobidrom.verkehr.helper.OsrmMatchingConstants;
+import nrw.mobidrom.verkehr.metrics.MatchingMetrics;
 import nrw.mobidrom.verkehr.service.LocationService;
 import nrw.mobidrom.verkehr.service.api.openlr.OpenLRObject;
 import nrw.mobidrom.verkehr.service.api.openlr.datex2.OpenlrExtendedLinear;
@@ -118,14 +119,22 @@ public class OsrmMatchingResource {
         try {
             String correctedBase64 = replaceIllegalCharacters(base64);
             OpenLRCache fromCache = openLRService.getFromCache(correctedBase64, realLength);
+            MatchingMetrics.openlrRequest(MatchingMetrics.ENDPOINT_OPENLR, fromCache != null, forceRecalculate);
             if (!forceRecalculate && fromCache != null) {
                 return Response.ok(fromCache.getJsonResult()).build();
             }
 
-            ByteString copyFrom = ByteString.copyFrom(Base64.getDecoder().decode(correctedBase64));
-            IOpenLRDecoder decoder = new OpenLROsrmMatchingDecoder(openLRService);
-            OpenLRObject openlrObject = decoder.decode(copyFrom, realLength);
-            openLRService.persist(correctedBase64, realLength, openlrObject, fromCache);
+            long start = System.nanoTime();
+            OpenLRObject openlrObject = null;
+            try {
+                ByteString copyFrom = ByteString.copyFrom(Base64.getDecoder().decode(correctedBase64));
+                IOpenLRDecoder decoder = new OpenLROsrmMatchingDecoder(openLRService);
+                openlrObject = decoder.decode(copyFrom, realLength);
+                openLRService.persist(correctedBase64, realLength, openlrObject, fromCache);
+            } finally {
+                MatchingMetrics.openlrDecoded(MatchingMetrics.ENDPOINT_OPENLR,
+                        openlrObject == null ? null : openlrObject.getStatus(), System.nanoTime() - start);
+            }
             return Response.ok(openlrObject).build();
         } catch (Exception e) {
             LOGGER.warn(e.getMessage(), e);
@@ -147,15 +156,24 @@ public class OsrmMatchingResource {
 
             String cacheKey = objectMapper.writeValueAsString(openlrExtendedLinear);
             OpenLRCache fromCache = openLRService.getFromCache(cacheKey, realLength);
+            MatchingMetrics.openlrRequest(MatchingMetrics.ENDPOINT_EXTENDED_LINEAR, fromCache != null,
+                    forceRecalculate);
 
             if (!forceRecalculate && fromCache != null) {
                 return Response.ok(fromCache.getJsonResult()).build();
             }
 
-            RawLocationReference raw = converter.toRawLocationReference(openlrExtendedLinear);
-            IOpenLRDecoder decoder = new OpenLROsrmMatchingDecoder(openLRService);
-            OpenLRObject openlrObject = decoder.decodeRawLocation(raw, realLength);
-            openLRService.persist(cacheKey, realLength, openlrObject, fromCache);
+            long start = System.nanoTime();
+            OpenLRObject openlrObject = null;
+            try {
+                RawLocationReference raw = converter.toRawLocationReference(openlrExtendedLinear);
+                IOpenLRDecoder decoder = new OpenLROsrmMatchingDecoder(openLRService);
+                openlrObject = decoder.decodeRawLocation(raw, realLength);
+                openLRService.persist(cacheKey, realLength, openlrObject, fromCache);
+            } finally {
+                MatchingMetrics.openlrDecoded(MatchingMetrics.ENDPOINT_EXTENDED_LINEAR,
+                        openlrObject == null ? null : openlrObject.getStatus(), System.nanoTime() - start);
+            }
             return Response.ok(openlrObject).build();
         } catch (IllegalArgumentException e) {
             return Response.status(Response.Status.BAD_REQUEST)

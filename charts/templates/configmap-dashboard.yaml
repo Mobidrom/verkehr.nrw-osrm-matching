@@ -1,0 +1,17 @@
+{{- if .Values.grafanaDashboard.enabled }}
+# Source: files/grafana-dashboard.json
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-{{ .Values.mobibasechart.global.appName }}
+  namespace: {{ include "osrm-matching.monitoringNamespace" . }}
+  labels:
+    grafana_dashboard: "1"
+  {{- with .Values.grafanaDashboard.folder }}
+  annotations:
+    grafana_folder: {{ . | quote }}
+  {{- end }}
+data:
+  {{ .Values.mobibasechart.global.appName }}.json: |
+    {{- include "osrm-matching.fillPlaceholders" (dict "root" . "content" (.Files.Get "files/grafana-dashboard.json")) | nindent 4 }}
+{{- end }}
